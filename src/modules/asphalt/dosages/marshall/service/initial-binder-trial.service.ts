@@ -1,180 +1,172 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { DATABASE_CONNECTION } from '../../../../../infra/mongoose/database.config';
 import { Model } from 'mongoose';
+import { DATABASE_CONNECTION } from '../../../../../infra/mongoose/database.config';
+import { ViscosityRotationalRepository } from '../../../essays/viscosityRotational/repository';
 import { MarshallRepository } from '../repository';
 import { Marshall, MarshallDocument } from '../schemas';
-import { MaterialsRepository } from '../../../materials/repository/index';
-import { ViscosityRotationalRepository } from '../../../essays/viscosityRotational/repository';
 
 @Injectable()
 export class SetBinderTrial_Marshall_Service {
-  private logger = new Logger(SetBinderTrial_Marshall_Service.name);
+  private readonly logger = new Logger(SetBinderTrial_Marshall_Service.name);
 
   constructor(
     @InjectModel(Marshall.name, DATABASE_CONNECTION.ASPHALT)
-    private marshallModel: Model<MarshallDocument>,
+    private readonly marshallModel: Model<MarshallDocument>,
     private readonly viscosityRepository: ViscosityRotationalRepository,
     private readonly marshallRepository: MarshallRepository,
   ) {}
 
   async calculateInitlaBinderTrial(body: any) {
-    try {
-      this.logger.log(
-        'calculate marshall set initial binder trial step on initial-binder-trial.marshall.service.ts > [body]',
-        { body },
-      );
+    this.logger.log(
+      'calculate marshall set initial binder trial > [body]',
+      { body },
+    );
 
-      const { trial, percentsOfDosages, binder } = body;
+    const { trial, percentsOfDosages, binder } = body;
 
-      const newPercent = 100 - trial;
-      const halfPlus = [];
-      const halfLess = [];
-      const onePlus = [];
-      const oneLess = [];
-      const percentOfDosage = [];
-      const percentOfDosageToReturn = [];
-      const newPercentOfDosage = [];
+    const newPercent = 100 - trial;
 
-      const modifiedPercentsOfDosages = [];
+    const modifiedPercentsOfDosages = Object.entries(percentsOfDosages[0]).map(
+  ([key, value]) => ({
+    _id: key.split('_')[1],
+    value: Number(value),
+  }),
+);
+    const trials = [
+      { trial: 'oneLess', variation: 1 },
+      { trial: 'halfLess', variation: 0.5 },
+      { trial: 'normal', variation: 0 },
+      { trial: 'halfPlus', variation: -0.5 },
+      { trial: 'onePlus', variation: -1 },
+    ];
 
-      const ids1 = new Set();
+    const percentsOfDosage = modifiedPercentsOfDosages.map((dosage) => {
+      const values = trials.map(({ trial: trialName, variation }) => ({
+        material: dosage._id,
+        value: ((newPercent - variation) * dosage.value) / 100,
+        trial: trialName,
+      }));
 
-      Object.keys(percentsOfDosages[0]).forEach((key) => {
-        const id = key.split('_')[1];
-        ids1.add(id);
-        const value = percentsOfDosages[0][key];
-        const index = Array.from(ids1).indexOf(id);
-        modifiedPercentsOfDosages[index] = { _id: id, value };
-      });
+      return values;
+    });
 
-      for (let i = 0; i < modifiedPercentsOfDosages.length; i++) {
-        halfPlus.push({
-          material: modifiedPercentsOfDosages[i]._id,
-          value: ((newPercent - 0.5) * modifiedPercentsOfDosages[i].value) / 100,
-          trial: 'halfPlus',
-        });
-        halfLess.push({
-          material: modifiedPercentsOfDosages[i]._id,
-          value: ((newPercent + 0.5) * modifiedPercentsOfDosages[i].value) / 100,
-          trial: 'halfLess',
-        });
-        onePlus.push({
-          material: modifiedPercentsOfDosages[i]._id,
-          value: ((newPercent - 1) * modifiedPercentsOfDosages[i].value) / 100,
-          trial: 'onePlus',
-        });
-        oneLess.push({
-          material: modifiedPercentsOfDosages[i]._id,
-          value: ((newPercent + 1) * modifiedPercentsOfDosages[i].value) / 100,
-          trial: 'oneLess',
-        });
-        percentOfDosage.push({
-          material: modifiedPercentsOfDosages[i]._id,
-          value: (newPercent * modifiedPercentsOfDosages[i].value) / 100,
-          trial: 'normal',
-        });
-        newPercentOfDosage.push([
-          onePlus[i].value,
-          halfPlus[i].value,
-          percentOfDosage[i].value,
-          halfLess[i].value,
-          oneLess[i].value,
-        ]);
-        percentOfDosageToReturn.push([oneLess[i], halfLess[i], percentOfDosage[i], halfPlus[i], onePlus[i]]);
-      }
-      percentOfDosageToReturn.push([
-        { trial: 'oneLess', value: trial - 1 },
-        { value: trial - 0.5, trial: 'halfLess' },
-        { value: trial, trial: 'normal' },
-        { value: trial + 0.5, trial: 'halfPlus' },
-        { value: trial + 1, trial: 'onePlus' },
-      ]);
+    const newPercentOfDosage = modifiedPercentsOfDosages.map((dosage) => {
+      return trials
+        .slice()
+        .reverse()
+        .map(({ variation }) => ((newPercent - variation) * dosage.value) / 100);
+    });
 
-      const bandsOfTemperatures = await this.getBandsOfTemperatures(binder);
-      console.log(bandsOfTemperatures);
+   const percentOfDosageToReturn: {
+  material?: string;
+  value: number;
+  trial: string;
+}[][] = [...percentsOfDosage];
 
-      const result = {
+    percentOfDosageToReturn.push([
+      { trial: 'oneLess', value: trial - 1 },
+      { trial: 'halfLess', value: trial - 0.5 },
+      { trial: 'normal', value: trial },
+      { trial: 'halfPlus', value: trial + 0.5 },
+      { trial: 'onePlus', value: trial + 1 },
+    ]);
+
+    const bandsOfTemperatures = await this.getBandsOfTemperatures(binder);
+
+    return {
+      result: {
         bandsOfTemperatures,
         percentsOfDosage: percentOfDosageToReturn,
         newPercentOfDosage,
-      };
-
-      return { result };
-    } catch (error) {
-      throw error;
-    }
+      },
+    };
   }
 
   async getBandsOfTemperatures(binder: any): Promise<any> {
-    try {
-      const binderId = typeof binder === 'string' ? binder : binder._id;
+  const binderId = typeof binder === 'string' ? binder : binder._id;
 
-      const resultRotational: any = await this.viscosityRepository.findOne({
-        'generalData.material._id': binderId,
-      });
+  const resultRotational = await this.viscosityRepository.findOne({
+    'generalData.material._id': binderId,
+  });
 
-      if (!resultRotational) {
-        throw new NotFoundException(`O ligante selecionado não passou por nenhum ensaio de viscosidade ainda.`);
-      }
+  if (!resultRotational) {
+    throw new NotFoundException(
+      'O ligante selecionado não passou por nenhum ensaio de viscosidade ainda.',
+    );
+  }
 
-      const machiningTemperatureRange = {
-        higher: resultRotational.results.machiningTemperatureRange.higher,
-        average:
-          (resultRotational.results.machiningTemperatureRange.higher +
-            resultRotational.results.machiningTemperatureRange.lower) /
-          2,
-        lower: resultRotational.results.machiningTemperatureRange.lower,
-      };
+  const {
+    machiningTemperatureRange,
+    compressionTemperatureRange,
+  } = resultRotational.results.data;
 
-      const compressionTemperatureRange = {
-        higher: resultRotational.results.compressionTemperatureRange.higher,
-        average:
-          (resultRotational.results.compressionTemperatureRange.higher +
-            resultRotational.results.compressionTemperatureRange.lower) /
-          2,
-        lower: resultRotational.results.compressionTemperatureRange.lower,
-      };
 
-      let higherAggregateTemperature, lowerAggregateTemperature;
-      if (resultRotational.results.machiningTemperatureRange.higher + 15 > 177) higherAggregateTemperature = 177;
-      else higherAggregateTemperature = resultRotational.results.machiningTemperatureRange.higher + 15;
-      if (resultRotational.results.machiningTemperatureRange.lower + 15 > 177) lowerAggregateTemperature = 177;
-      else lowerAggregateTemperature = resultRotational.results.machiningTemperatureRange.lower + 15;
+    const calculateAverage = (higher: number, lower: number) => ({
+      higher,
+      average: (higher + lower) / 2,
+      lower,
+    });
 
-      const aggregateTemperatureRange = {
-        higher: higherAggregateTemperature,
-        average: (higherAggregateTemperature + lowerAggregateTemperature) / 2,
-        lower: lowerAggregateTemperature,
-      };
+    const machiningRange = calculateAverage(
+      machiningTemperatureRange.higher,
+      machiningTemperatureRange.lower,
+    );
 
-      return { machiningTemperatureRange, compressionTemperatureRange, aggregateTemperatureRange };
-    } catch (error) {
-      throw error;
-    }
+    const compressionRange = calculateAverage(
+      compressionTemperatureRange.higher,
+      compressionTemperatureRange.lower,
+    );
+
+    const higherAggregateTemperature = Math.min(
+      machiningTemperatureRange.higher + 15,
+      177,
+    );
+
+    const lowerAggregateTemperature = Math.min(
+      machiningTemperatureRange.lower + 15,
+      177,
+    );
+
+    const aggregateRange = calculateAverage(
+      higherAggregateTemperature,
+      lowerAggregateTemperature,
+    );
+
+    return {
+      machiningTemperatureRange: machiningRange,
+      compressionTemperatureRange: compressionRange,
+      aggregateTemperatureRange: aggregateRange,
+    };
   }
 
   async saveStep4Data(body: any, userId: string) {
-    try {
-      this.logger.log('save marshall binder trial step on binder-trial.marshall.service.ts > [body]', { body });
+    this.logger.log(
+      'save marshall binder trial step > [body]',
+      { body },
+    );
 
-      const { name } = body.binderTrialData;
+    const { name, ...binderTrialWithoutName } = body.binderTrialData;
 
-      const marshallExists: any = await this.marshallRepository.findOne(name, userId);
+    const marshallExists: any = await this.marshallRepository.findOne(
+      name,
+      userId,
+    );
 
-      const { name: materialName, ...binderTrialWithoutName } = body.binderTrialData;
+    const marshallWithBinderTrial = {
+      ...marshallExists._doc,
+      binderTrialData: binderTrialWithoutName,
+    };
 
-      const marshallWithBinderTrial = { ...marshallExists._doc, binderTrialData: binderTrialWithoutName };
+    await this.marshallModel.updateOne(
+      { _id: marshallExists._doc._id },
+      marshallWithBinderTrial,
+    );
 
-      await this.marshallModel.updateOne({ _id: marshallExists._doc._id }, marshallWithBinderTrial);
-
-      if (marshallExists._doc.generalData.step < 4) {
-        await this.marshallRepository.saveStep(marshallExists, 4);
-      }
-
-      return true;
-    } catch (error) {
-      throw error;
+    if (marshallExists._doc.generalData.step < 4) {
+      await this.marshallRepository.saveStep(marshallExists, 4);
     }
+
+    return true;
   }
 }
