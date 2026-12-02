@@ -13,6 +13,7 @@ export type MarshallGeneralData = {
   objective: "bearing" | "bonding";
   dnitBand: "A" | "B" | "C";
   description?: string;
+  step?: number;
 }
 
 export type MarshallMaterialData = {

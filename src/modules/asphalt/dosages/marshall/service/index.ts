@@ -677,7 +677,7 @@ async updateFatigueCurve(dosageId: string, fatigueData: {
           'fatigueCurveData': updateData,
         },
       },
-      { new: true } // 👈 ESSENCIAL!
+      { new: true } 
     );
 
     this.logger.log(`✅ fatigue curve data updated for dosage: ${dosageId}`);
@@ -731,7 +731,7 @@ async updateResilienceModule(dosageId: string, resilienceData: {
           'resilienceModuleData': updateData,
         },
       },
-      { new: true } // 👈 ESSENCIAL!
+      { new: true } 
     );
 
     this.logger.log(`✅ resilience module data updated for dosage: ${dosageId}`);
@@ -759,7 +759,7 @@ async saveCompleteDosage(userId: string, completeData: any) {
 
     const dataToSave = {
       ...completeData,
-      step: 9, // 👈 FORÇA O STEP PARA 9 (último passo)
+      step: 9,
       generalData: {
         ...completeData.generalData,
         userId: userId
