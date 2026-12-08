@@ -20,40 +20,25 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
-var __rest = (this && this.__rest) || function (s, e) {
-    var t = {};
-    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
-        t[p] = s[p];
-    if (s != null && typeof Object.getOwnPropertySymbols === "function")
-        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
-            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
-                t[p[i]] = s[p[i]];
-        }
-    return t;
-};
+var OptimumBinderContent_Marshall_Service_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OptimumBinderContent_Marshall_Service = void 0;
 const common_1 = require("@nestjs/common");
-const _1 = require(".");
 const mongoose_1 = require("@nestjs/mongoose");
-const schemas_1 = require("../schemas");
-const database_config_1 = require("../../../../../infra/mongoose/database.config");
 const mongoose_2 = require("mongoose");
+const database_config_1 = require("../../../../../infra/mongoose/database.config");
 const repository_1 = require("../repository");
-let OptimumBinderContent_Marshall_Service = class OptimumBinderContent_Marshall_Service {
+const schemas_1 = require("../schemas");
+let OptimumBinderContent_Marshall_Service = OptimumBinderContent_Marshall_Service_1 = class OptimumBinderContent_Marshall_Service {
     constructor(marshallModel, marshallRepository) {
         this.marshallModel = marshallModel;
         this.marshallRepository = marshallRepository;
-        this.logger = new common_1.Logger(_1.MarshallService.name);
+        this.logger = new common_1.Logger(OptimumBinderContent_Marshall_Service_1.name);
     }
     setOptimumBinderContentData(body) {
         return __awaiter(this, void 0, void 0, function* () {
-            this.logger.log('set graphs on optimum-binder.marshall.service.ts > [body]', {
-                body,
-            });
             try {
-                const { volumetricParametersData } = body;
-                const { volumetricParameters } = volumetricParametersData;
+                const { volumetricParameters } = body.volumetricParametersData;
                 const graphics = {
                     rbv: [['Teor', 'Rbv']],
                     vv: [['Teor', 'Vv']],
@@ -63,16 +48,35 @@ let OptimumBinderContent_Marshall_Service = class OptimumBinderContent_Marshall_
                     vam: [['Teor', 'Vam']],
                 };
                 volumetricParameters.forEach(({ asphaltContent, values }) => {
-                    graphics.rbv.push([asphaltContent, values.ratioBitumenVoid * 100]);
-                    graphics.vv.push([asphaltContent, values.volumeVoids * 100]);
-                    graphics.sg.push([asphaltContent, values.maxSpecificGravity]);
-                    graphics.gmb.push([asphaltContent, values.apparentBulkSpecificGravity]);
-                    graphics.stability.push([asphaltContent, values.stability]);
-                    graphics.vam.push([asphaltContent, values.aggregateVolumeVoids * 100]);
+                    graphics.rbv.push([
+                        asphaltContent,
+                        values.ratioBitumenVoid * 100,
+                    ]);
+                    graphics.vv.push([
+                        asphaltContent,
+                        values.volumeVoids * 100,
+                    ]);
+                    graphics.sg.push([
+                        asphaltContent,
+                        values.maxSpecificGravity,
+                    ]);
+                    graphics.gmb.push([
+                        asphaltContent,
+                        values.apparentBulkSpecificGravity,
+                    ]);
+                    graphics.stability.push([
+                        asphaltContent,
+                        values.stability,
+                    ]);
+                    graphics.vam.push([
+                        asphaltContent,
+                        values.aggregateVolumeVoids * 100,
+                    ]);
                 });
                 return graphics;
             }
             catch (error) {
+                this.logger.error('Failed to set optimum binder content graphs.', error);
                 throw new Error('Failed to set optimum binder content graphs.');
             }
         });
@@ -80,120 +84,105 @@ let OptimumBinderContent_Marshall_Service = class OptimumBinderContent_Marshall_
     plotDosageGraph(dnitBands, volumetricParameters, binderTrial, percentsOfDosage) {
         return __awaiter(this, void 0, void 0, function* () {
             try {
-                this.logger.log('set dosage graph on optimum-binder.marshall.service.ts > [body]', {
+                this.logger.log('Setting dosage graph on optimum-binder.marshall.service.ts', {
                     dnitBands,
                     volumetricParameters,
                     binderTrial,
                 });
-                const { pointsOfCurveDosageRBV, pointsOfCurveDosageVv } = volumetricParameters;
-                const trialAsphaltContent = binderTrial;
-                const pointsOfCurveDosage = [];
-                let minBandVv;
-                let maxBandVv;
-                let minBandRBV;
-                let maxBandRBV;
-                if (dnitBands === 'A') {
-                    minBandVv = 0.04;
-                    maxBandVv = 0.6;
-                    minBandRBV = 0.65;
-                    maxBandRBV = 0.72;
-                }
-                else if (dnitBands === 'B' || dnitBands === 'C') {
-                    minBandVv = 0.03;
-                    maxBandVv = 0.5;
-                    minBandRBV = 0.75;
-                    maxBandRBV = 0.82;
-                }
+                const { pointsOfCurveDosageRBV, pointsOfCurveDosageVv, } = volumetricParameters;
                 const curveRBV = this.calculateEquationRBV(pointsOfCurveDosageRBV);
                 const curveVv = this.calculateEquationVv(pointsOfCurveDosageVv);
-                const pushData = (asphaltContent) => {
-                    pointsOfCurveDosage.push([
+                const pointsOfCurveDosage = [-1, -0.5, 0, 0.5, 1].map((increment) => {
+                    const asphaltContent = binderTrial + increment;
+                    return [
                         asphaltContent,
                         this.calculateVv(asphaltContent, curveVv) * 100,
                         this.calculateRBV(asphaltContent, curveRBV) * 100,
-                    ]);
-                };
-                [-1, -0.5, 0, 0.5, 1].forEach((increment) => pushData(trialAsphaltContent + increment));
-                const optimumContent = this.calculateVv4(trialAsphaltContent - 1, this.calculateVv(trialAsphaltContent - 1, curveVv), trialAsphaltContent - 0.5, this.calculateVv(trialAsphaltContent - 0.5, curveVv));
+                    ];
+                });
+                const optimumContent = this.calculateVv4(binderTrial - 1, this.calculateVv(binderTrial - 1, curveVv), binderTrial - 0.5, this.calculateVv(binderTrial - 0.5, curveVv));
                 const confirmedPercentsOfDosage = yield this.confirmPercentsOfDosage(percentsOfDosage, optimumContent);
                 return {
                     pointsOfCurveDosage,
                     optimumContent,
                     confirmedPercentsOfDosage,
                     curveRBV,
-                    curveVv
+                    curveVv,
                 };
             }
             catch (error) {
+                this.logger.error('Failed to set optimum binder dosage graph.', error);
                 throw new Error('Failed to set optimum binder dosage graph.');
             }
         });
     }
+    extractPercentsOfDosage(percentageInputs) {
+        const percentagesById = new Map();
+        Object.entries(percentageInputs[0]).forEach(([key, value]) => {
+            const id = key.split('_')[1];
+            percentagesById.set(id, value);
+        });
+        return Array.from(percentagesById.values());
+    }
     confirmPercentsOfDosage(percentageInputs, optimumContent) {
         return __awaiter(this, void 0, void 0, function* () {
-            const ids1 = new Set();
-            const percentsOfDosage = [];
-            Object.keys(percentageInputs[0]).forEach(key => {
-                const id = key.split('_')[1];
-                ids1.add(id);
-                const value = percentageInputs[0][key];
-                const index = Array.from(ids1).indexOf(id);
-                percentsOfDosage[index] = value;
-            });
-            const confirmedPercentsOfDosage = percentsOfDosage.map(percent => (100 - optimumContent) * (percent / 100));
-            return confirmedPercentsOfDosage;
+            const percentsOfDosage = this.extractPercentsOfDosage(percentageInputs);
+            return percentsOfDosage.map((percent) => (100 - optimumContent) * (percent / 100));
         });
     }
     getExpectedParameters(body) {
         return __awaiter(this, void 0, void 0, function* () {
             try {
-                const { percentsOfDosage, optimumContent, maxSpecificGravity, listOfSpecificGravities, trial: trialAsphaltContent, confirmedPercentsOfDosage, curveVv, curveRBV } = body;
+                const { optimumContent, maxSpecificGravity, listOfSpecificGravities, trial: trialAsphaltContent, confirmedPercentsOfDosage, curveVv, curveRBV, } = body;
                 let newMaxSpecificGravity;
-                let formattedPercentsOfDosage = [];
-                const ids1 = new Set();
-                Object.keys(percentsOfDosage[0]).forEach(key => {
-                    const id = key.split('_')[1];
-                    ids1.add(id);
-                    const value = percentsOfDosage[0][key];
-                    const index = Array.from(ids1).indexOf(id);
-                    formattedPercentsOfDosage[index] = value;
-                });
                 if (maxSpecificGravity.method === 'GMM') {
                     const GMMs = [
-                        maxSpecificGravity.result.lessOne,
-                        maxSpecificGravity.result.lessHalf,
-                        maxSpecificGravity.result.normal,
-                        maxSpecificGravity.result.plusHalf,
-                        maxSpecificGravity.result.plusOne,
+                        maxSpecificGravity.results.lessOne,
+                        maxSpecificGravity.results.lessHalf,
+                        maxSpecificGravity.results.normal,
+                        maxSpecificGravity.results.plusHalf,
+                        maxSpecificGravity.results.plusOne,
                     ];
-                    const Contents = [
+                    const contents = [
                         trialAsphaltContent - 1,
                         trialAsphaltContent - 0.5,
                         trialAsphaltContent,
                         trialAsphaltContent + 0.5,
                         trialAsphaltContent + 1,
                     ];
-                    const data = GMMs.map((gmm, i) => {
-                        if (gmm)
-                            return { x: Contents[i], y: gmm };
-                        else
-                            return;
-                    });
+                    const data = GMMs.reduce((points, gmm, index) => {
+                        if (gmm) {
+                            points.push({
+                                x: contents[index],
+                                y: gmm,
+                            });
+                        }
+                        return points;
+                    }, []);
                     const coefficients = this.calculateEquation(data);
-                    newMaxSpecificGravity = coefficients.a * optimumContent + coefficients.b;
+                    newMaxSpecificGravity =
+                        coefficients.a * optimumContent + coefficients.b;
                 }
                 else {
-                    const denominator = formattedPercentsOfDosage.reduce((acc, percent, i) => (acc += confirmedPercentsOfDosage[i] / listOfSpecificGravities[i]), 0);
-                    newMaxSpecificGravity = 100 / (denominator + (optimumContent / 1.03));
+                    const denominator = confirmedPercentsOfDosage.reduce((acc, percent, index) => acc + percent / listOfSpecificGravities[index], 0);
+                    newMaxSpecificGravity =
+                        100 / (denominator + optimumContent / 1.03);
                 }
                 const Vv = this.calculateVv(optimumContent, curveVv);
                 const Gmb = newMaxSpecificGravity * (1 - Vv);
-                let Vcb = (Gmb * optimumContent) / 1.027;
+                const Vcb = (Gmb * optimumContent) / 1.027;
                 const RBV = this.calculateRBV(optimumContent, curveRBV);
                 const Vam = (Vv * 100 + Vcb) / 100;
-                return { Vv, RBV, Vam, Gmb, newMaxSpecificGravity };
+                return {
+                    Vv,
+                    RBV,
+                    Vam,
+                    Gmb,
+                    newMaxSpecificGravity,
+                };
             }
             catch (error) {
+                this.logger.error('Failed to set optimum binder expected parameters.', error);
                 throw new Error('Failed to set optimum binder expected parameters.');
             }
         });
@@ -211,66 +200,50 @@ let OptimumBinderContent_Marshall_Service = class OptimumBinderContent_Marshall_
         return curveRBV.a * x + curveRBV.b;
     }
     calculateEquationVv(data) {
-        let curveVv = { a: null, b: null };
-        curveVv.a =
-            (data.length * this.sumXY(data) - this.sumX(data) * this.sumY(data)) /
-                (data.length * this.sumPow2X(data) - this.Pow2SumX(data));
-        curveVv.b = this.yBar(data) - curveVv.a * this.xBar(data);
-        return curveVv;
+        return this.calculateEquation(data);
     }
     calculateEquationRBV(data) {
-        let curveRBV = { a: null, b: null };
-        curveRBV.a =
-            (data.length * this.sumXY(data) - this.sumX(data) * this.sumY(data)) /
-                (data.length * this.sumPow2X(data) - this.Pow2SumX(data));
-        curveRBV.b = this.yBar(data) - curveRBV.a * this.xBar(data);
-        return curveRBV;
+        return this.calculateEquation(data);
     }
     calculateEquation(data) {
-        const a = (data.length * this.sumXY(data) - this.sumX(data) * this.sumY(data)) /
-            (data.length * this.sumPow2X(data) - this.Pow2SumX(data));
+        const length = data.length;
+        const sumX = this.sumX(data);
+        const sumY = this.sumY(data);
+        const denominator = length * this.sumPow2X(data) - Math.pow(sumX, 2);
+        const a = (length * this.sumXY(data) - sumX * sumY) /
+            denominator;
         const b = this.yBar(data) - a * this.xBar(data);
         return { a, b };
     }
     calculateVv4(x1, y1, x2, y2) {
-        const m = (y2 - y1) / (x2 - x1);
-        return ((0.04 - y1) / m) + x1;
+        const slope = (y2 - y1) / (x2 - x1);
+        return ((0.04 - y1) / slope) + x1;
     }
     sumXY(data) {
-        return data.reduce((acc, obj) => {
-            return acc + obj.x * obj.y;
-        }, 0);
+        return data.reduce((acc, { x, y }) => acc + x * y, 0);
     }
     sumX(data) {
-        return data.reduce((acc, obj) => acc + obj.x, 0);
+        return data.reduce((acc, { x }) => acc + x, 0);
     }
     sumY(data) {
-        return data.reduce((acc, obj) => acc + obj.y, 0);
+        return data.reduce((acc, { y }) => acc + y, 0);
     }
     sumPow2X(data) {
-        return data.reduce((acc, obj) => acc + Math.pow(obj.x, 2), 0);
-    }
-    Pow2SumX(data) {
-        const sumX = this.sumX(data);
-        return Math.pow(sumX, 2);
+        return data.reduce((acc, { x }) => acc + Math.pow(x, 2), 0);
     }
     yBar(data) {
-        const sumY = this.sumY(data);
-        return sumY / data.length;
+        return this.sumY(data) / data.length;
     }
     xBar(data) {
-        const sumX = this.sumX(data);
-        return sumX / data.length;
+        return this.sumX(data) / data.length;
     }
     saveStep7Data(body, userId) {
         return __awaiter(this, void 0, void 0, function* () {
             try {
-                this.logger.log('save marshall optimum binder content step on optimum-binder.marshall.service.ts > [body]', {
-                    body,
-                });
+                this.logger.log('Saving Marshall optimum binder content step on optimum-binder.marshall.service.ts', { body });
                 const { name } = body.optimumBinderContentData;
                 const marshallExists = yield this.marshallRepository.findOne(name, userId);
-                const _a = body.optimumBinderContentData, { name: materialName } = _a, optimumBinderContentWithoutName = __rest(_a, ["name"]);
+                const optimumBinderContentWithoutName = Object.fromEntries(Object.entries(body.optimumBinderContentData).filter(([key]) => key !== 'name'));
                 const marshallWithOptimumBinderContent = Object.assign(Object.assign({}, marshallExists._doc), { optimumBinderContentData: optimumBinderContentWithoutName });
                 yield this.marshallModel.updateOne({ _id: marshallExists._doc._id }, marshallWithOptimumBinderContent);
                 if (marshallExists._doc.generalData.step < 7) {
@@ -279,13 +252,14 @@ let OptimumBinderContent_Marshall_Service = class OptimumBinderContent_Marshall_
                 return true;
             }
             catch (error) {
+                this.logger.error('Failed to save Marshall step 7 data.', error);
                 throw error;
             }
         });
     }
 };
 exports.OptimumBinderContent_Marshall_Service = OptimumBinderContent_Marshall_Service;
-exports.OptimumBinderContent_Marshall_Service = OptimumBinderContent_Marshall_Service = __decorate([
+exports.OptimumBinderContent_Marshall_Service = OptimumBinderContent_Marshall_Service = OptimumBinderContent_Marshall_Service_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(schemas_1.Marshall.name, database_config_1.DATABASE_CONNECTION.ASPHALT)),
     __metadata("design:paramtypes", [mongoose_2.Model,
