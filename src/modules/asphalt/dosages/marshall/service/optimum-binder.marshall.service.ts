@@ -10,7 +10,7 @@ interface CurvePoint {
   y: number;
 }
 
-interface LinearEquation {
+export interface LinearEquation {
   a: number;
   b: number;
 }

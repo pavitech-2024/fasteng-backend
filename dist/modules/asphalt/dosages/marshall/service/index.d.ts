@@ -28,13 +28,6 @@ export declare class MarshallService {
         dosage: import("mongoose").Document<unknown, {}, Marshall> & Marshall & Required<{
             _id: string;
         }>;
-    } | {
-        success: boolean;
-        error: {
-            status: any;
-            message: any;
-            name: any;
-        };
     }>;
     getUserMaterials(userId: string): Promise<{
         materials: import("../../../materials/schemas").Material[];
@@ -138,9 +131,13 @@ export declare class MarshallService {
     }>;
     calculateStep4Data(body: any): Promise<{
         data: {
-            percentsOfDosage: any[];
+            percentsOfDosage: {
+                material?: string;
+                value: number;
+                trial: string;
+            }[][];
             bandsOfTemperatures: any;
-            newPercentOfDosage: any[];
+            newPercentOfDosage: number[][];
         };
         success: boolean;
         error?: undefined;
@@ -168,7 +165,7 @@ export declare class MarshallService {
         data: {
             missesSpecificGravity: ({
                 value: number;
-                _id: string;
+                _id: any;
                 name: any;
                 hasRealData: boolean;
                 status: string;
@@ -268,11 +265,7 @@ export declare class MarshallService {
     }>;
     setVolumetricParameters(body: any): Promise<{
         data: {
-            volumetricParameters: {
-                volumetricParameters: any[];
-                pointsOfCurveDosageRBV: any[];
-                pointsOfCurveDosageVv: any[];
-            };
+            volumetricParameters: import("./volumetric-parameters.service").VolumetricParametersResult;
         };
         success: boolean;
         error?: undefined;
@@ -321,17 +314,11 @@ export declare class MarshallService {
     setOptimumBinderContentDosageGraph(body: any): Promise<{
         data: {
             optimumBinderDosageGraph: {
-                pointsOfCurveDosage: any[];
+                pointsOfCurveDosage: number[][];
                 optimumContent: number;
-                confirmedPercentsOfDosage: any;
-                curveRBV: {
-                    a: any;
-                    b: any;
-                };
-                curveVv: {
-                    a: any;
-                    b: any;
-                };
+                confirmedPercentsOfDosage: number[];
+                curveRBV: import("./optimum-binder.marshall.service").LinearEquation;
+                curveVv: import("./optimum-binder.marshall.service").LinearEquation;
             };
         };
         success: boolean;
@@ -348,11 +335,11 @@ export declare class MarshallService {
     getOptimumBinderExpectedParameters(body: any): Promise<{
         data: {
             expectedParameters: {
-                Vv: any;
-                RBV: any;
+                Vv: number;
+                RBV: number;
                 Vam: number;
                 Gmb: number;
-                newMaxSpecificGravity: any;
+                newMaxSpecificGravity: number;
             };
         };
         success: boolean;

@@ -35,68 +35,47 @@ var MaterialSelection_Marshall_Service_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MaterialSelection_Marshall_Service = void 0;
 const common_1 = require("@nestjs/common");
-const repository_1 = require("../../../../../modules/asphalt/essays/granulometry/repository");
-const repository_2 = require("../../../../../modules/asphalt/materials/repository");
-const mongoose_1 = require("mongoose");
-const repository_3 = require("../repository");
-const schemas_1 = require("../schemas");
-const mongoose_2 = require("@nestjs/mongoose");
+const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
 const database_config_1 = require("../../../../../infra/mongoose/database.config");
-const repository_4 = require("../../../essays/viscosityRotational/repository");
-const index_1 = require("../../../essays/specifyMass/repository/index");
+const repository_1 = require("../../../../../modules/asphalt/materials/repository");
+const repository_2 = require("../repository");
+const schemas_1 = require("../schemas");
 let MaterialSelection_Marshall_Service = MaterialSelection_Marshall_Service_1 = class MaterialSelection_Marshall_Service {
-    constructor(marshallModel, material_repository, granulometry_repository, marshallRepository, rotationalViscosity_repository, specificMass_repository) {
+    constructor(marshallModel, materialRepository, marshallRepository) {
         this.marshallModel = marshallModel;
-        this.material_repository = material_repository;
-        this.granulometry_repository = granulometry_repository;
+        this.materialRepository = materialRepository;
         this.marshallRepository = marshallRepository;
-        this.rotationalViscosity_repository = rotationalViscosity_repository;
-        this.specificMass_repository = specificMass_repository;
         this.logger = new common_1.Logger(MaterialSelection_Marshall_Service_1.name);
     }
     getMaterials(userId) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                this.logger.log('get materials on material-selection.marshall.service.ts > [body]', { userId: userId });
-                const materials = yield this.material_repository.findByUserId({
-                    userId: userId,
-                });
-                return materials;
-            }
-            catch (error) {
-                throw error;
-            }
+            this.logger.log('get materials on material-selection.marshall.service.ts', {
+                userId,
+            });
+            return this.materialRepository.findByUserId({ userId });
         });
     }
     saveMaterials(body, userId) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                this.logger.log('save marshall materials step on material-selection.marshall.service.ts > [body]', { body });
-                const { name } = body.materialSelectionData;
-                const marshallExists = yield this.marshallRepository.findOne(name, userId);
-                const _a = body.materialSelectionData, { name: materialName } = _a, materialDataWithoutName = __rest(_a, ["name"]);
-                const marshallWithMaterials = Object.assign(Object.assign({}, marshallExists._doc), { materialSelectionData: materialDataWithoutName });
-                yield this.marshallModel.updateOne({ _id: marshallExists._doc._id }, marshallWithMaterials);
-                if (marshallExists._doc.generalData.step < 2) {
-                    yield this.marshallRepository.saveStep(marshallExists, 2);
-                }
-                return true;
+            this.logger.log('save marshall materials step on material-selection.marshall.service.ts', { body });
+            const _a = body.materialSelectionData, { name } = _a, materialDataWithoutName = __rest(_a, ["name"]);
+            const marshallExists = yield this.marshallRepository.findOne(name, userId);
+            const marshallWithMaterials = Object.assign(Object.assign({}, marshallExists.toObject()), { materialSelectionData: materialDataWithoutName });
+            yield this.marshallModel.updateOne({ _id: marshallExists._id }, marshallWithMaterials);
+            if (marshallExists.generalData.step < 2) {
+                yield this.marshallRepository.saveStep({ _id: marshallExists._id }, 2);
             }
-            catch (error) {
-                throw error;
-            }
+            return true;
         });
     }
 };
 exports.MaterialSelection_Marshall_Service = MaterialSelection_Marshall_Service;
 exports.MaterialSelection_Marshall_Service = MaterialSelection_Marshall_Service = MaterialSelection_Marshall_Service_1 = __decorate([
     (0, common_1.Injectable)(),
-    __param(0, (0, mongoose_2.InjectModel)(schemas_1.Marshall.name, database_config_1.DATABASE_CONNECTION.ASPHALT)),
-    __metadata("design:paramtypes", [mongoose_1.Model,
-        repository_2.MaterialsRepository,
-        repository_1.AsphaltGranulometryRepository,
-        repository_3.MarshallRepository,
-        repository_4.ViscosityRotationalRepository,
-        index_1.SpecifyMassRepository])
+    __param(0, (0, mongoose_1.InjectModel)(schemas_1.Marshall.name, database_config_1.DATABASE_CONNECTION.ASPHALT)),
+    __metadata("design:paramtypes", [mongoose_2.Model,
+        repository_1.MaterialsRepository,
+        repository_2.MarshallRepository])
 ], MaterialSelection_Marshall_Service);
 //# sourceMappingURL=material-selection.marshall.service.js.map

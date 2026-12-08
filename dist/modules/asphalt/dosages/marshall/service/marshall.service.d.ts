@@ -1,27 +1,29 @@
-import { MarshallInitDto } from "../dto/marshall-init.dto";
-import { GeneralData_Marshall_Service } from "./general-data.marshall.service";
-import { MaterialSelection_Marshall_Service } from "./material-selection.marshall.service";
-import { Marshall } from "../schemas";
-import { MarshallRepository } from '../repository/index';
-import { MarshallStep3Dto } from "../dto/step-3-marshall.dto";
-import { GranulometryComposition_Marshall_Service } from "./granulometry-composition.marshall.service";
-import { SetBinderTrial_Marshall_Service } from "./initial-binder-trial.service";
-import { MaximumMixtureDensity_Marshall_Service } from "./maximumMixtureDensity.service";
-import { VolumetricParameters_Marshall_Service } from "./volumetric-parameters.service";
-import { OptimumBinderContent_Marshall_Service } from "./optimum-binder.marshall.service";
-import { ConfirmCompression_Marshall_Service } from "./confirm-compression.marshall.service";
+import { MarshallInitDto } from '../dto/marshall-init.dto';
+import { MarshallStep3Dto } from '../dto/step-3-marshall.dto';
+import { Marshall } from '../schemas';
+import { MarshallRepository } from '../repository';
+import { GeneralData_Marshall_Service } from './general-data.marshall.service';
+import { MaterialSelection_Marshall_Service } from './material-selection.marshall.service';
+import { GranulometryComposition_Marshall_Service } from './granulometry-composition.marshall.service';
+import { SetBinderTrial_Marshall_Service } from './initial-binder-trial.service';
+import { MaximumMixtureDensity_Marshall_Service } from './maximumMixtureDensity.service';
+import { VolumetricParameters_Marshall_Service } from './volumetric-parameters.service';
+import { OptimumBinderContent_Marshall_Service } from './optimum-binder.marshall.service';
+import { ConfirmCompression_Marshall_Service } from './confirm-compression.marshall.service';
 export declare class MarshallService {
-    private readonly marshall_repository;
-    private readonly generalData_Service;
-    private readonly materialSelection_Service;
-    private readonly granulometryComposition_Service;
-    private readonly setBinderTrial_Service;
-    private readonly maximumMixtureDensity_Service;
-    private readonly volumetricParameters_Service;
-    private readonly optimumBinder_Service;
-    private readonly confirmCompression_Service;
-    private logger;
-    constructor(marshall_repository: MarshallRepository, generalData_Service: GeneralData_Marshall_Service, materialSelection_Service: MaterialSelection_Marshall_Service, granulometryComposition_Service: GranulometryComposition_Marshall_Service, setBinderTrial_Service: SetBinderTrial_Marshall_Service, maximumMixtureDensity_Service: MaximumMixtureDensity_Marshall_Service, volumetricParameters_Service: VolumetricParameters_Marshall_Service, optimumBinder_Service: OptimumBinderContent_Marshall_Service, confirmCompression_Service: ConfirmCompression_Marshall_Service);
+    private readonly marshallRepository;
+    private readonly generalDataService;
+    private readonly materialSelectionService;
+    private readonly granulometryCompositionService;
+    private readonly setBinderTrialService;
+    private readonly maximumMixtureDensityService;
+    private readonly volumetricParametersService;
+    private readonly optimumBinderService;
+    private readonly confirmCompressionService;
+    private readonly logger;
+    constructor(marshallRepository: MarshallRepository, generalDataService: GeneralData_Marshall_Service, materialSelectionService: MaterialSelection_Marshall_Service, granulometryCompositionService: GranulometryComposition_Marshall_Service, setBinderTrialService: SetBinderTrial_Marshall_Service, maximumMixtureDensityService: MaximumMixtureDensity_Marshall_Service, volumetricParametersService: VolumetricParameters_Marshall_Service, optimumBinderService: OptimumBinderContent_Marshall_Service, confirmCompressionService: ConfirmCompression_Marshall_Service);
+    private handleError;
+    private getDnitBandValues;
     getAllDosages(userId: string): Promise<Marshall[]>;
     verifyInitMarshall(body: MarshallInitDto, userId: string): Promise<{
         success: boolean;
@@ -32,79 +34,74 @@ export declare class MarshallService {
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
     }>;
     getUserMaterials(userId: string): Promise<{
-        materials: import("../../../materials/schemas").Material[];
-        success: boolean;
-        error?: undefined;
-    } | {
-        materials: any[];
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        materials: import("../../../materials/schemas").Material[];
+        success: boolean;
     }>;
     getDosageById(dosageId: string): Promise<{
+        success: boolean;
+        error: {
+            status: any;
+            name: any;
+            message: any;
+        };
+    } | {
         dosage: import("mongoose").Document<unknown, {}, Marshall> & Marshall & Required<{
             _id: string;
         }>;
         success: boolean;
-        materials?: undefined;
-        error?: undefined;
-    } | {
-        materials: any[];
-        success: boolean;
-        error: {
-            status: any;
-            message: any;
-            name: any;
-        };
-        dosage?: undefined;
     }>;
     saveMaterialSelectionStep(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
+        error: {
+            status: any;
+            name: any;
+            message: any;
+        };
     } | {
+        success: boolean;
+    }>;
+    calculateStep3Data(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    calculateStep3Data(body: any): Promise<{
+    } | {
         data: {
             percentsOfMaterials: any[][];
             sumOfPercents: any[];
             pointsOfCurve: any[][];
             table_data: any;
             projections: any;
-            bands: {
-                higherBand: any;
-                lowerBand: any;
-            };
+            bands: any;
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
+    }>;
+    getStep3Data(body: MarshallStep3Dto): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    getStep3Data(body: MarshallStep3Dto): Promise<{
+    } | {
         data: {
             dnitBands: {
-                higher: any[];
-                lower: any[];
+                higher: any;
+                lower: any;
             };
             table_data: {
                 table_column_headers: string[];
@@ -114,83 +111,76 @@ export declare class MarshallService {
             graphData: any[];
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
+    }>;
+    calculateGranulometry(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    calculateGranulometry(body: any): Promise<{
+    } | {
         data: {
             percentsOfMaterials: any[][];
             sumOfPercents: any[];
             pointsOfCurve: any[][];
             table_data: any;
             projections: any;
-            bands: {
-                higherBand: any;
-                lowerBand: any;
-            };
+            bands: any;
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
-        success: boolean;
-        error: {
-            status: any;
-            message: any;
-            name: any;
-        };
     }>;
     saveStep3Data(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
-    } | {
-        success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        success: boolean;
     }>;
     calculateStep4Data(body: any): Promise<{
-        data: {
-            percentsOfDosage: any[];
-            bandsOfTemperatures: any;
-            newPercentOfDosage: any[];
-        };
-        success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        data: {
+            percentsOfDosage: {
+                material?: string;
+                value: number;
+                trial: string;
+            }[][];
+            bandsOfTemperatures: any;
+            newPercentOfDosage: number[][];
+        };
+        success: boolean;
     }>;
     saveStep4Data(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
+        error: {
+            status: any;
+            name: any;
+            message: any;
+        };
     } | {
+        success: boolean;
+    }>;
+    getIndexesOfMissesSpecificGravity(aggregates: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    getIndexesOfMissesSpecificGravity(aggregates: any): Promise<{
+    } | {
         data: {
             missesSpecificGravity: ({
                 value: number;
-                _id: string;
+                _id: any;
                 name: any;
                 hasRealData: boolean;
                 status: string;
@@ -211,34 +201,30 @@ export declare class MarshallService {
             };
         };
         success: boolean;
-        error?: undefined;
-    } | {
+    }>;
+    calculateDmtData(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-        data?: undefined;
-    }>;
-    calculateDmtData(body: any): Promise<{
+    } | {
         data: {
             maxSpecificGravity: any;
             method: any;
             listOfSpecificGravities: any;
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
+    }>;
+    calculateGmmData(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    calculateGmmData(body: any): Promise<{
+    } | {
         data: {
             maxSpecificGravity: {
                 lessOne: any;
@@ -251,74 +237,62 @@ export declare class MarshallService {
             listOfSpecificGravities: any[];
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
+    }>;
+    calculateRiceTest(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    calculateRiceTest(body: any): Promise<{
+    } | {
         data: {
             maxSpecificGravity: any;
             method: string;
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
-        success: boolean;
-        error: {
-            status: any;
-            message: any;
-            name: any;
-        };
     }>;
     saveMistureMaximumDensityData(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
-    } | {
-        success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        success: boolean;
     }>;
     setVolumetricParameters(body: any): Promise<{
-        data: {
-            volumetricParameters: {
-                volumetricParameters: any[];
-                pointsOfCurveDosageRBV: any[];
-                pointsOfCurveDosageVv: any[];
-            };
-        };
-        success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        data: {
+            volumetricParameters: import("./volumetric-parameters.service").VolumetricParametersResult;
+        };
+        success: boolean;
     }>;
     saveVolumetricParametersData(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
+        error: {
+            status: any;
+            name: any;
+            message: any;
+        };
     } | {
+        success: boolean;
+    }>;
+    setOptimumBinderContentData(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    setOptimumBinderContentData(body: any): Promise<{
+    } | {
         data: {
             optimumBinder: {
                 rbv: string[][];
@@ -330,76 +304,63 @@ export declare class MarshallService {
             };
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
-        success: boolean;
-        error: {
-            status: any;
-            message: any;
-            name: any;
-        };
     }>;
     setOptimumBinderContentDosageGraph(body: any): Promise<{
+        success: boolean;
+        error: {
+            status: any;
+            name: any;
+            message: any;
+        };
+    } | {
         data: {
             optimumBinderDosageGraph: {
-                pointsOfCurveDosage: any[];
+                pointsOfCurveDosage: number[][];
                 optimumContent: number;
-                confirmedPercentsOfDosage: any;
-                curveRBV: {
-                    a: any;
-                    b: any;
-                };
-                curveVv: {
-                    a: any;
-                    b: any;
-                };
+                confirmedPercentsOfDosage: number[];
+                curveRBV: import("./optimum-binder.marshall.service").LinearEquation;
+                curveVv: import("./optimum-binder.marshall.service").LinearEquation;
             };
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
-        success: boolean;
-        error: {
-            status: any;
-            message: any;
-            name: any;
-        };
     }>;
     getOptimumBinderExpectedParameters(body: any): Promise<{
-        data: {
-            expectedParameters: {
-                Vv: any;
-                RBV: any;
-                Vam: number;
-                Gmb: number;
-                newMaxSpecificGravity: any;
-            };
-        };
-        success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        data: {
+            expectedParameters: {
+                Vv: number;
+                RBV: number;
+                Vam: number;
+                Gmb: number;
+                newMaxSpecificGravity: number;
+            };
+        };
+        success: boolean;
     }>;
     saveStep7Data(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
+        error: {
+            status: any;
+            name: any;
+            message: any;
+        };
     } | {
+        success: boolean;
+    }>;
+    confirmSpecificGravity(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    confirmSpecificGravity(body: any): Promise<{
+    } | {
         data: {
             confirmedSpecificGravity: {
                 result: any;
@@ -407,17 +368,15 @@ export declare class MarshallService {
             };
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
+    }>;
+    confirmVolumetricParameters(body: any): Promise<{
         success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
-    }>;
-    confirmVolumetricParameters(body: any): Promise<{
+    } | {
         data: {
             confirmedVolumetricParameters: {
                 valuesOfVolumetricParameters: any;
@@ -436,47 +395,35 @@ export declare class MarshallService {
             };
         };
         success: boolean;
-        error?: undefined;
-    } | {
-        data: any;
-        success: boolean;
-        error: {
-            status: any;
-            message: any;
-            name: any;
-        };
     }>;
     saveStep8Data(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
-    } | {
-        success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        success: boolean;
     }>;
     saveMarshallDosage(body: any, userId: string): Promise<{
         success: boolean;
-        error?: undefined;
-    } | {
-        success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        success: boolean;
     }>;
     deleteMarshallDosage(id: string): Promise<{
         success: boolean;
-        error?: undefined;
-    } | {
-        success: boolean;
         error: {
             status: any;
-            message: any;
             name: any;
+            message: any;
         };
+    } | {
+        success: boolean;
     }>;
 }

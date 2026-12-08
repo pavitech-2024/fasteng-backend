@@ -1,19 +1,18 @@
-import { MarshallDocument } from '../schemas';
-import { MarshallRepository } from '../repository';
 import { Model } from 'mongoose';
-import { MaterialsRepository } from '../../../materials/repository';
+import { MarshallRepository } from '../repository';
+import { MarshallDocument } from '../schemas';
 import { SpecifyMassRepository } from '../../../essays/specifyMass/repository';
 export declare class MaximumMixtureDensity_Marshall_Service {
-    private marshallModel;
+    private readonly marshallModel;
     private readonly marshallRepository;
-    private readonly materialsRepository;
     private readonly specificMassRepository;
-    private logger;
-    constructor(marshallModel: Model<MarshallDocument>, marshallRepository: MarshallRepository, materialsRepository: MaterialsRepository, specificMassRepository: SpecifyMassRepository);
-    getIndexesOfMissesSpecificGravity(aggregates: any): Promise<{
+    private readonly logger;
+    constructor(marshallModel: Model<MarshallDocument>, marshallRepository: MarshallRepository, specificMassRepository: SpecifyMassRepository);
+    private getErrorMessage;
+    getIndexesOfMissesSpecificGravity(aggregates: any[]): Promise<{
         missesSpecificGravity: ({
             value: number;
-            _id: string;
+            _id: any;
             name: any;
             hasRealData: boolean;
             status: string;

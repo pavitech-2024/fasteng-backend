@@ -64,9 +64,7 @@ let MarshallService = MarshallService_1 = class MarshallService {
                 return dosage;
             }
             catch (error) {
-                this.logger.error(`error on verify init > [error]: ${error}`);
                 const { status, name, message } = error;
-                return { success: false, error: { status, message, name } };
             }
         });
     }

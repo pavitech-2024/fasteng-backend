@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Marshall, MarshallDocument } from '../schemas';
-import { DATABASE_CONNECTION } from '../../../../../infra/mongoose/database.config';
 import { Model } from 'mongoose';
+import { DATABASE_CONNECTION } from '../../../../../infra/mongoose/database.config';
 import { MarshallRepository } from '../repository';
+import { Marshall, MarshallDocument } from '../schemas';
 
 interface SampleData {
   asphaltContent: number;
@@ -16,10 +16,46 @@ interface SampleData {
   temperatureOfWater: number;
   maxSpecificGravity: number;
 }
-//tst
+
+interface SampleMassData {
+  dryMass: number;
+  drySurfaceSaturatedMass: number;
+  submergedMass: number;
+  stability: number;
+  fluency: number;
+  diametricalCompressionStrength: number;
+}
+
+export interface VolumetricParametersResult {
+  pointsOfCurveDosageVv: { x: number; y: number }[];
+  pointsOfCurveDosageRBV: { x: number; y: number }[];
+  volumetricParameters: any[];
+}
+
 @Injectable()
 export class VolumetricParameters_Marshall_Service {
-  private logger = new Logger(VolumetricParameters_Marshall_Service.name);
+  private readonly logger = new Logger(
+    VolumetricParameters_Marshall_Service.name,
+  );
+
+  private readonly waterTemperatures: Record<string, number> = {
+    '15°C - 0.9991': 0.9991,
+    '16°C - 0.9989': 0.9989,
+    '17°C - 0.9988': 0.9988,
+    '18°C - 0.9986': 0.9986,
+    '19°C - 0.9984': 0.9984,
+    '20°C - 0.9982': 0.9982,
+    '21°C - 0.9980': 0.998,
+    '22°C - 0.9978': 0.9978,
+    '23°C - 0.9975': 0.9975,
+    '24°C - 0.9973': 0.9973,
+    '25°C - 0.9970': 0.997,
+    '26°C - 0.9968': 0.9968,
+    '27°C - 0.9965': 0.9965,
+    '28°C - 0.9962': 0.9962,
+    '29°C - 0.9959': 0.9959,
+    '30°C - 0.9956': 0.9956,
+  };
 
   constructor(
     @InjectModel(Marshall.name, DATABASE_CONNECTION.ASPHALT)
@@ -29,218 +65,278 @@ export class VolumetricParameters_Marshall_Service {
 
   async setVolumetricParameters(body: any) {
     try {
-      this.logger.log('BODY RECEBIDO em setVolumetricParameters:', JSON.stringify(body, null, 2));
+      this.logger.log(
+        'Received data in setVolumetricParameters',
+        { body },
+      );
 
       const { maxSpecificGravity } = body;
       const method = maxSpecificGravity?.method;
 
-      this.logger.log('Método detectado:', method);
+      this.logger.log(`Detected specific gravity method: ${method}`);
 
-      if (method === 'DMT') {
-        return await this.setVolumetricParametersDMT(body);
-      } else if (method === 'GMM') {
-        return await this.setVolumetricParametersGMM(body);
-      } else {
-        throw new Error(`Método inválido ou não informado: ${method}`);
+      if (method !== 'DMT' && method !== 'GMM') {
+        throw new Error(
+          `Invalid or missing specific gravity method: ${method}`,
+        );
       }
+
+      const maxSpecificGravityData =
+        maxSpecificGravity?.results ?? maxSpecificGravity?.result;
+
+      if (!maxSpecificGravityData) {
+        throw new Error(
+          `${method}: maxSpecificGravity results not found`,
+        );
+      }
+
+      return this.processVolumetricParameters(
+        body.volumetricParametersData,
+        body.trial,
+        body.temperatureOfWater,
+        maxSpecificGravityData,
+      );
     } catch (error) {
-      this.logger.error('Failed to set volumetric parameters', error);
-      if (error instanceof Error) {
-        throw new Error(`Failed to set volumetric parameters: ${error.message}`);
-      }
+      this.logger.error(
+        'Failed to set volumetric parameters',
+        error,
+      );
+
+      throw new Error(
+        `Failed to set volumetric parameters: ${this.getErrorMessage(error)}`,
+      );
     }
   }
 
-  private async setVolumetricParametersDMT(body: any) {
-    const { volumetricParametersData, trial: binderTrial, temperatureOfWater, maxSpecificGravity } = body;
-
-    // DMT salva como .results no store
-    const maxSpecificGravityData = maxSpecificGravity?.results ?? maxSpecificGravity?.result;
-
-    if (!maxSpecificGravityData) {
-      throw new Error('DMT: maxSpecificGravity.results não encontrado');
-    }
-
-    this.logger.log('DMT maxSpecificGravityData:', maxSpecificGravityData);
-
-    return await this.processVolumetricParameters(
-      volumetricParametersData,
-      binderTrial,
-      temperatureOfWater,
-      maxSpecificGravityData,
-    );
+  private getErrorMessage(error: unknown): string {
+    return error instanceof Error
+      ? error.message
+      : String(error);
   }
 
-  private async setVolumetricParametersGMM(body: any) {
-    const { volumetricParametersData, trial: binderTrial, temperatureOfWater, maxSpecificGravity } = body;
+  private getAsphaltContentData(
+    asphaltContent: string,
+    binderTrial: number,
+    maxSpecificGravityData: any,
+  ) {
+    const asphaltContents: Record<
+      string,
+      { increment: number; gravityKey: string }
+    > = {
+      lessOne: {
+        increment: -1,
+        gravityKey: 'lessOne',
+      },
+      lessHalf: {
+        increment: -0.5,
+        gravityKey: 'lessHalf',
+      },
+      normal: {
+        increment: 0,
+        gravityKey: 'normal',
+      },
+      plusHalf: {
+        increment: 0.5,
+        gravityKey: 'plusHalf',
+      },
+      plusOne: {
+        increment: 1,
+        gravityKey: 'plusOne',
+      },
+    };
 
-    // GMM salva como .results no store também (confirmado nos logs)
-    const maxSpecificGravityData = maxSpecificGravity?.results ?? maxSpecificGravity?.result;
+    const contentData = asphaltContents[asphaltContent];
 
-    if (!maxSpecificGravityData) {
-      throw new Error('GMM: maxSpecificGravity.result/results não encontrado');
+    if (!contentData) {
+      throw new Error(`Invalid asphalt content: ${asphaltContent}`);
     }
 
-    this.logger.log('GMM maxSpecificGravityData:', maxSpecificGravityData);
+    return {
+      asphaltContentResult: binderTrial + contentData.increment,
+      maxSpecificGravity: maxSpecificGravityData[contentData.gravityKey],
+    };
+  }
 
-    return await this.processVolumetricParameters(
-      volumetricParametersData,
-      binderTrial,
-      temperatureOfWater,
-      maxSpecificGravityData,
+  private isValidSampleData(
+  value: unknown,
+): value is SampleMassData[] {
+  if (!Array.isArray(value)) {
+    return false;
+  }
+
+  return value.every((sample: unknown) => {
+    if (typeof sample !== 'object' || sample === null) {
+      return false;
+    }
+
+    const data = sample as Record<string, unknown>;
+
+    return (
+      typeof data.dryMass === 'number' &&
+      typeof data.drySurfaceSaturatedMass === 'number' &&
+      typeof data.submergedMass === 'number' &&
+      typeof data.stability === 'number' &&
+      typeof data.fluency === 'number' &&
+      typeof data.diametricalCompressionStrength === 'number' &&
+      Object.values(data).every(
+        (field) => field !== null && field !== undefined,
+      )
     );
+  });
+}
+
+  private calculateAverage(
+    values: number[],
+    ignoreZero = false,
+  ): number {
+    const filteredValues = values.filter(
+      (value) =>
+        value !== null &&
+        value !== undefined &&
+        (!ignoreZero || value !== 0),
+    );
+
+    if (!filteredValues.length) {
+      return 0;
+    }
+
+    const sum = filteredValues.reduce(
+      (acc, value) => acc + value,
+      0,
+    );
+
+    return sum / filteredValues.length;
+  }
+
+  private calculateSampleMassData(
+    samples: SampleMassData[],
+  ) {
+    return {
+      sumOfDryMass: samples.reduce(
+        (acc, sample) => acc + sample.dryMass,
+        0,
+      ),
+
+      sumOfSaturatedMass: samples.reduce(
+        (acc, sample) => acc + sample.drySurfaceSaturatedMass,
+        0,
+      ),
+
+      sumOfSubmergedMass: samples.reduce(
+        (acc, sample) => acc + sample.submergedMass,
+        0,
+      ),
+
+      stability: this.calculateAverage(
+        samples.map((sample) => sample.stability),
+        true,
+      ),
+
+      fluency: this.calculateAverage(
+        samples.map((sample) => sample.fluency),
+        true,
+      ),
+
+      diametricalCompressionStrength: this.calculateAverage(
+        samples.map(
+          (sample) => sample.diametricalCompressionStrength,
+        ),
+        true,
+      ),
+    };
   }
 
   private async processVolumetricParameters(
-    volumetricParametersData: any,
+    volumetricParametersData: Record<string, unknown>,
     binderTrial: number,
     temperatureOfWater: number,
     maxSpecificGravityData: any,
-  ) {
-    let pointsOfCurveDosageVv = [];
-    let pointsOfCurveDosageRBV = [];
-    let volumetricParameters = [];
-    let asphaltContent;
-    let newArray: any[] = [];
+  ): Promise<VolumetricParametersResult> {
+    const pointsOfCurveDosageVv: { x: number; y: number }[] = [];
+    const pointsOfCurveDosageRBV: { x: number; y: number }[] = [];
+    const volumetricParameters = [];
 
-    Object.entries(volumetricParametersData).forEach(([key, value]: [string, any[]]) => {
-      const allNonNull = value.every((obj: any) => Object.values(obj).every((val: any) => val !== null));
-      if (allNonNull) {
-        const newObj: any = {};
-        newObj[key] = value;
-        newArray.push(newObj);
-      }
-    });
+    const validContents: [string, SampleMassData[]][] = [];
 
-    this.logger.log(`Teores processados: ${newArray.length}`, {
-      teores: newArray.map((t) => Object.keys(t)[0]),
-    });
+for (const [key, samples] of Object.entries(
+  volumetricParametersData,
+)) {
+  if (this.isValidSampleData(samples)) {
+    validContents.push([key, samples]);
+  }
+}
 
-    for (let i = 0; i < newArray.length; i++) {
-      let sumOfDryMass = 0;
-      let sumOfSaturatedMass = 0;
-      let sumOfSubmergedMass = 0;
-      let sumStability = 0;
-      let sumFluency = 0;
-      let sumIndirectTensileStrength = 0;
-      let nStability = 0;
-      let nFluency = 0;
-      let nIndirectTensileStrength = 0;
-      let nDryMass = 0;
-      let nSubmergedMass = 0;
-      let nSaturatedMass = 0;
+    this.logger.log(
+      `Processed asphalt contents: ${validContents.length}`,
+      {
+        contents: validContents.map(([key]) => key),
+      },
+    );
 
-      let usedMaxSpecifyGravity;
-      let asphaltContentResult;
+    for (const [asphaltContent, samples] of validContents) {
+      const {
+        asphaltContentResult,
+        maxSpecificGravity,
+      } = this.getAsphaltContentData(
+        asphaltContent,
+        binderTrial,
+        maxSpecificGravityData,
+      );
 
-      asphaltContent = Object.keys(newArray[i])[0];
+      this.logger.log(
+        `Processing asphalt content: ${asphaltContent}`,
+        {
+          binderContent: asphaltContentResult,
+          maxSpecificGravity,
+        },
+      );
 
-      switch (asphaltContent) {
-        case 'lessOne':
-          usedMaxSpecifyGravity = maxSpecificGravityData.lessOne;
-          asphaltContentResult = binderTrial - 1;
-          break;
-        case 'lessHalf':
-          usedMaxSpecifyGravity = maxSpecificGravityData.lessHalf;
-          asphaltContentResult = binderTrial - 0.5;
-          break;
-        case 'normal':
-          usedMaxSpecifyGravity = maxSpecificGravityData.normal;
-          asphaltContentResult = binderTrial;
-          break;
-        case 'plusHalf':
-          usedMaxSpecifyGravity = maxSpecificGravityData.plusHalf;
-          asphaltContentResult = binderTrial + 0.5;
-          break;
-        case 'plusOne':
-          usedMaxSpecifyGravity = maxSpecificGravityData.plusOne;
-          asphaltContentResult = binderTrial + 1;
-          break;
-        default:
-          throw new Error(`Invalid asphalt content: ${asphaltContent}`);
-      }
+      const massData = this.calculateSampleMassData(samples);
 
-      this.logger.log(`Processando teor: ${asphaltContent}`, {
-        binderContent: asphaltContentResult,
-        maxSpecificGravity: usedMaxSpecifyGravity,
-      });
-
-      for (let j = 0; j < newArray[i][asphaltContent].length; j++) {
-        const {
-          dryMass,
-          drySurfaceSaturatedMass,
-          submergedMass,
-          stability,
-          fluency,
-          diametricalCompressionStrength,
-        } = newArray[i][asphaltContent][j];
-
-        sumOfDryMass += dryMass;
-        sumOfSaturatedMass += drySurfaceSaturatedMass;
-        sumOfSubmergedMass += submergedMass;
-        nDryMass++;
-        nSubmergedMass++;
-        nSaturatedMass++;
-
-        if (stability !== 0 && stability !== null) {
-          sumStability += stability;
-          nStability++;
-        }
-        if (fluency !== 0 && fluency !== null) {
-          sumFluency += fluency;
-          nFluency++;
-        }
-        if (diametricalCompressionStrength !== 0 && diametricalCompressionStrength !== null) {
-          sumIndirectTensileStrength += diametricalCompressionStrength;
-          nIndirectTensileStrength++;
-        }
-      }
-
-      if (nStability === 0) nStability = 1;
-      if (nFluency === 0) nFluency = 1;
-      if (nIndirectTensileStrength === 0) nIndirectTensileStrength = 1;
-      if (nDryMass === 0) nDryMass = 1;
-      if (nSubmergedMass === 0) nSubmergedMass = 1;
-      if (nSaturatedMass === 0) nSaturatedMass = 1;
-
-      const sampleData = {
+      const sampleData: SampleData = {
+        ...massData,
         asphaltContent: asphaltContentResult,
-        sumOfDryMass,
-        sumOfSubmergedMass,
-        sumOfSaturatedMass,
-        stability: sumStability / nStability,
-        fluency: sumFluency / nFluency,
-        diametricalCompressionStrength: sumIndirectTensileStrength / nIndirectTensileStrength,
         temperatureOfWater,
-        maxSpecificGravity: usedMaxSpecifyGravity,
+        maxSpecificGravity,
       };
 
-      const {
-        pointsOfCurveDosageVv: returnVv,
-        pointsOfCurveDosageRBV: returnRBV,
-        volumetricParameters: returnVp,
-      } = await this.calculateVolumetricParameters(sampleData);
+      const result = await this.calculateVolumetricParameters(
+        sampleData,
+      );
 
-      pointsOfCurveDosageVv.push(...returnVv);
-      pointsOfCurveDosageRBV.push(...returnRBV);
-      volumetricParameters.push(...returnVp);
+      pointsOfCurveDosageVv.push(
+        ...result.pointsOfCurveDosageVv,
+      );
+
+      pointsOfCurveDosageRBV.push(
+        ...result.pointsOfCurveDosageRBV,
+      );
+
+      volumetricParameters.push(
+        ...result.volumetricParameters,
+      );
     }
 
-    this.logger.log('Volumetric parameters calculated successfully', {
-      pointsVv: pointsOfCurveDosageVv.length,
-      pointsRBV: pointsOfCurveDosageRBV.length,
-      parameters: volumetricParameters.length,
-    });
+    this.logger.log(
+      'Volumetric parameters calculated successfully',
+      {
+        pointsVv: pointsOfCurveDosageVv.length,
+        pointsRBV: pointsOfCurveDosageRBV.length,
+        parameters: volumetricParameters.length,
+      },
+    );
 
-    return { volumetricParameters, pointsOfCurveDosageRBV, pointsOfCurveDosageVv };
+    return {
+      volumetricParameters,
+      pointsOfCurveDosageRBV,
+      pointsOfCurveDosageVv,
+    };
   }
 
-  async calculateVolumetricParameters(samplesData: SampleData) {
+  async calculateVolumetricParameters(
+    samplesData: SampleData,
+  ): Promise<VolumetricParametersResult> {
     try {
-      let pointsOfCurveDosageVv = [];
-      let pointsOfCurveDosageRBV = [];
-      let volumetricParameters = [];
-
       const {
         asphaltContent,
         sumOfSaturatedMass,
@@ -253,34 +349,68 @@ export class VolumetricParameters_Marshall_Service {
         maxSpecificGravity,
       } = samplesData;
 
-      const samplesVolumes = sumOfSaturatedMass - sumOfSubmergedMass;
-      const apparentBulkSpecificGravity = (sumOfDryMass / samplesVolumes) * temperatureOfWater;
-      const volumeVoids = (maxSpecificGravity - apparentBulkSpecificGravity) / maxSpecificGravity;
-      const voidsFilledAsphalt = (apparentBulkSpecificGravity * asphaltContent) / 102.7;
-      const aggregateVolumeVoids = volumeVoids + voidsFilledAsphalt;
-      const ratioBitumenVoid = voidsFilledAsphalt / aggregateVolumeVoids;
+      const samplesVolumes =
+        sumOfSaturatedMass - sumOfSubmergedMass;
 
-      volumetricParameters.push({
-        asphaltContent,
-        values: {
-          volumeVoids,
-          apparentBulkSpecificGravity,
-          voidsFilledAsphalt,
-          aggregateVolumeVoids,
-          ratioBitumenVoid,
-          fluency,
-          stability,
-          diametricalCompressionStrength,
-          maxSpecificGravity,
-        },
-      });
+      const apparentBulkSpecificGravity =
+        (sumOfDryMass / samplesVolumes) * temperatureOfWater;
 
-      pointsOfCurveDosageVv.push({ x: asphaltContent, y: volumeVoids });
-      pointsOfCurveDosageRBV.push({ x: asphaltContent, y: ratioBitumenVoid });
+      const volumeVoids =
+        (maxSpecificGravity - apparentBulkSpecificGravity) /
+        maxSpecificGravity;
 
-      return { pointsOfCurveDosageVv, pointsOfCurveDosageRBV, volumetricParameters };
+      const voidsFilledAsphalt =
+        (apparentBulkSpecificGravity * asphaltContent) / 102.7;
+
+      const aggregateVolumeVoids =
+        volumeVoids + voidsFilledAsphalt;
+
+      const ratioBitumenVoid =
+        voidsFilledAsphalt / aggregateVolumeVoids;
+
+      const values = {
+        volumeVoids,
+        apparentBulkSpecificGravity,
+        voidsFilledAsphalt,
+        aggregateVolumeVoids,
+        ratioBitumenVoid,
+        fluency,
+        stability,
+        diametricalCompressionStrength,
+        maxSpecificGravity,
+      };
+
+      return {
+        volumetricParameters: [
+          {
+            asphaltContent,
+            values,
+          },
+        ],
+
+        pointsOfCurveDosageVv: [
+          {
+            x: asphaltContent,
+            y: volumeVoids,
+          },
+        ],
+
+        pointsOfCurveDosageRBV: [
+          {
+            x: asphaltContent,
+            y: ratioBitumenVoid,
+          },
+        ],
+      };
     } catch (error) {
-      throw new Error(`Failed to set volumetric parameters: ${error}`);
+      this.logger.error(
+        'Failed to calculate volumetric parameters',
+        error,
+      );
+
+      throw new Error(
+        `Failed to calculate volumetric parameters: ${this.getErrorMessage(error)}`,
+      );
     }
   }
 
@@ -295,63 +425,79 @@ export class VolumetricParameters_Marshall_Service {
         temperatureOfWater,
       } = body;
 
-      let sumDryMass = 0;
-      let sumSubmergedMass = 0;
-      let sumSaturatedMass = 0;
-      let sumStability = 0;
-      let sumFluency = 0;
-      let sumIndirectTensileStrength = 0;
-      let nStability = 0;
-      let nFluency = 0;
-      let nIndirectTensileStrength = 0;
-      let nDryMass = 0;
-      let nSubmergedMass = 0;
-      let nSaturatedMass = 0;
-
-      for (let i = 0; i < valuesOfVolumetricParameters.length; i++) {
-        sumDryMass += valuesOfVolumetricParameters[i].dryMass;
-        sumSubmergedMass += valuesOfVolumetricParameters[i].submergedMass;
-        sumSaturatedMass += valuesOfVolumetricParameters[i].drySurfaceSaturatedMass;
-        nDryMass++;
-        nSubmergedMass++;
-        nSaturatedMass++;
-        if (valuesOfVolumetricParameters[i].stability !== 0) {
-          sumStability += valuesOfVolumetricParameters[i].stability;
-          nStability++;
-        }
-        if (valuesOfVolumetricParameters[i].fluency !== 0) {
-          sumFluency += valuesOfVolumetricParameters[i].fluency;
-          nFluency++;
-        }
-        if (valuesOfVolumetricParameters[i].indirectTensileStrength !== 0) {
-          sumIndirectTensileStrength += valuesOfVolumetricParameters[i].diametricalCompressionStrength;
-          nIndirectTensileStrength++;
-        }
-      }
-
-      let dryMass = sumDryMass / nDryMass;
-      let saturatedMass = sumSaturatedMass / nSaturatedMass;
-      let submergedMass = sumSubmergedMass / nSubmergedMass;
-
-      if (nStability === 0) nStability = 1;
-      if (nFluency === 0) nFluency = 1;
-      if (nIndirectTensileStrength === 0) nIndirectTensileStrength = 1;
-
-      const stabilityBar = sumStability / nStability;
-      const fluencyBar = sumFluency / nFluency;
-      const indirectTensileStrengthBar = sumIndirectTensileStrength / nIndirectTensileStrength;
-      const samplesVolumes = saturatedMass - submergedMass;
-      const apparentBulkSpecificGravity = (dryMass / samplesVolumes) * temperatureOfWater;
-      const volumeVoids = (confirmedSpecificGravity - apparentBulkSpecificGravity) / confirmedSpecificGravity;
-      const voidsFilledAsphalt = (apparentBulkSpecificGravity * optimumContent) / 102.7;
-      const aggregateVolumeVoids = volumeVoids + voidsFilledAsphalt;
-      const ratioBitumenVoid = voidsFilledAsphalt / aggregateVolumeVoids;
-      const quantitative = confirmedPercentsOfDosage.map(
-        (percent, i) => (confirmedSpecificGravity * percent * 10) / 1000 / listOfSpecificGravities[i],
+      const dryMass = this.calculateAverage(
+        valuesOfVolumetricParameters.map(
+          (sample) => sample.dryMass,
+        ),
       );
-      quantitative.unshift(optimumContent * 10 * confirmedSpecificGravity);
 
-      const confirmedVolumetricParameters = {
+      const saturatedMass = this.calculateAverage(
+        valuesOfVolumetricParameters.map(
+          (sample) => sample.drySurfaceSaturatedMass,
+        ),
+      );
+
+      const submergedMass = this.calculateAverage(
+        valuesOfVolumetricParameters.map(
+          (sample) => sample.submergedMass,
+        ),
+      );
+
+      const stability = this.calculateAverage(
+        valuesOfVolumetricParameters.map(
+          (sample) => sample.stability,
+        ),
+        true,
+      );
+
+      const fluency = this.calculateAverage(
+        valuesOfVolumetricParameters.map(
+          (sample) => sample.fluency,
+        ),
+        true,
+      );
+
+      const indirectTensileStrength = this.calculateAverage(
+        valuesOfVolumetricParameters
+          .filter(
+            (sample) => sample.indirectTensileStrength !== 0,
+          )
+          .map(
+            (sample) => sample.diametricalCompressionStrength,
+          ),
+        true,
+      );
+
+      const samplesVolumes = saturatedMass - submergedMass;
+
+      const apparentBulkSpecificGravity =
+        (dryMass / samplesVolumes) * temperatureOfWater;
+
+      const volumeVoids =
+        (confirmedSpecificGravity - apparentBulkSpecificGravity) /
+        confirmedSpecificGravity;
+
+      const voidsFilledAsphalt =
+        (apparentBulkSpecificGravity * optimumContent) / 102.7;
+
+      const aggregateVolumeVoids =
+        volumeVoids + voidsFilledAsphalt;
+
+      const ratioBitumenVoid =
+        voidsFilledAsphalt / aggregateVolumeVoids;
+
+      const quantitative = confirmedPercentsOfDosage.map(
+        (percent, index) =>
+          (confirmedSpecificGravity * percent * 10) /
+          1000 /
+          listOfSpecificGravities[index],
+      );
+
+      quantitative.unshift(
+        optimumContent * 10 * confirmedSpecificGravity,
+      );
+
+      return {
         valuesOfVolumetricParameters,
         asphaltContent: optimumContent,
         quantitative,
@@ -361,65 +507,67 @@ export class VolumetricParameters_Marshall_Service {
           voidsFilledAsphalt,
           aggregateVolumeVoids,
           ratioBitumenVoid,
-          stability: stabilityBar,
-          fluency: fluencyBar,
-          indirectTensileStrength: indirectTensileStrengthBar,
+          stability,
+          fluency,
+          indirectTensileStrength,
         },
       };
-
-      return confirmedVolumetricParameters;
     } catch (error) {
-      throw new Error(`Failed to confirm volumetric parameters: ${error}`);
+      this.logger.error(
+        'Failed to confirm volumetric parameters',
+        error,
+      );
+
+      throw new Error(
+        `Failed to confirm volumetric parameters: ${this.getErrorMessage(error)}`,
+      );
     }
   }
 
   temperaturesOfWater(name: string): number | undefined {
-    const list = {
-      '15°C - 0.9991': 0.9991,
-      '16°C - 0.9989': 0.9989,
-      '17°C - 0.9988': 0.9988,
-      '18°C - 0.9986': 0.9986,
-      '19°C - 0.9984': 0.9984,
-      '20°C - 0.9982': 0.9982,
-      '21°C - 0.9980': 0.998,
-      '22°C - 0.9978': 0.9978,
-      '23°C - 0.9975': 0.9975,
-      '24°C - 0.9973': 0.9973,
-      '25°C - 0.9970': 0.997,
-      '26°C - 0.9968': 0.9968,
-      '27°C - 0.9965': 0.9965,
-      '28°C - 0.9962': 0.9962,
-      '29°C - 0.9959': 0.9959,
-      '30°C - 0.9956': 0.9956,
-    };
-
-    return list[name];
+    return this.waterTemperatures[name];
   }
 
-  async saveVolumetricParametersData(body: any, userId: string) {
+  async saveVolumetricParametersData(
+    body: any,
+    userId: string,
+  ): Promise<boolean> {
     try {
       this.logger.log(
-        'save marshall volumetric parameters step on volumetric-parameters.marshall.service.ts > [body]',
+        'Saving Marshall volumetric parameters step',
         { body },
       );
 
-      const { name } = body.volumetricParametersData;
-      const marshallExists: any = await this.marshallRepository.findOne(name, userId);
-      const { name: materialName, ...volumetricParametersWithoutName } = body.volumetricParametersData;
+      const { name, ...volumetricParametersWithoutName } =
+        body.volumetricParametersData;
+
+      const marshallExists: any =
+        await this.marshallRepository.findOne(name, userId);
 
       const marshallWithVolumetricParameters = {
         ...marshallExists._doc,
         volumetricParametersData: volumetricParametersWithoutName,
       };
 
-      await this.marshallModel.updateOne({ _id: marshallExists._doc._id }, marshallWithVolumetricParameters);
+      await this.marshallModel.updateOne(
+        { _id: marshallExists._doc._id },
+        marshallWithVolumetricParameters,
+      );
 
       if (marshallExists._doc.generalData.step < 6) {
-        await this.marshallRepository.saveStep(marshallExists, 6);
+        await this.marshallRepository.saveStep(
+          marshallExists,
+          6,
+        );
       }
 
       return true;
     } catch (error) {
+      this.logger.error(
+        'Failed to save Marshall volumetric parameters data',
+        error,
+      );
+
       throw error;
     }
   }
