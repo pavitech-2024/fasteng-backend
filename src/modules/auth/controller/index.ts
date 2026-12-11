@@ -3,14 +3,17 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InputLoginUserDto } from '../dto';
 import { InputRefreshLoginDto } from '../dto/refresh-login-user.dto';
 import { AuthService } from '../service';
+import { Throttle } from '@nestjs/throttler';
 
 @Controller('auth')
 @ApiTags('auth')
 export class AuthController {
   private logger = new Logger(AuthController.name);
   constructor(private readonly authService: AuthService) {}
-
-  @Post('login') // define a rota
+  
+@Throttle({ default: { limit: 15, ttl: 60000 } })
+  @Post
+  ('login') // define a rota
   @HttpCode(200) // define o código de resposta
   @ApiOperation({ summary: 'Faz login no sistema' })
   async login(@Body() body: InputLoginUserDto) {

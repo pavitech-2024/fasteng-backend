@@ -10,6 +10,7 @@ exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
 const core_1 = require("@nestjs/core");
 const config_1 = require("@nestjs/config");
+const throttler_1 = require("@nestjs/throttler");
 const ErrorsInterceptor_1 = require("./config/interceptors/ErrorsInterceptor");
 const middlewares_1 = require("./modules/auth/middlewares");
 const database_module_1 = require("./infra/mongoose/database.module");
@@ -37,6 +38,10 @@ exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
         imports: [
             config_1.ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+            throttler_1.ThrottlerModule.forRoot([
+                { ttl: 60000, limit: 5 }
+            ]),
+            config_1.ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
             database_module_1.DatabaseModule,
             auth_module_1.AuthModule,
             users_module_1.UsersModule,
@@ -48,7 +53,7 @@ exports.AppModule = AppModule = __decorate([
             mongoose_1.MongooseModule,
         ],
         controllers: [report_error_controller_1.ReportErrorController, app_controller_1.AppController],
-        providers: [{ provide: core_1.APP_INTERCEPTOR, useClass: ErrorsInterceptor_1.ErrorsInterceptor }, app_service_1.AppService],
+        providers: [{ provide: core_1.APP_INTERCEPTOR, useClass: ErrorsInterceptor_1.ErrorsInterceptor }, { provide: core_1.APP_GUARD, useClass: throttler_1.ThrottlerGuard }, app_service_1.AppService],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map

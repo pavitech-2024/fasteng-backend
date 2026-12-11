@@ -28,6 +28,7 @@ const swagger_1 = require("@nestjs/swagger");
 const dto_1 = require("../dto");
 const refresh_login_user_dto_1 = require("../dto/refresh-login-user.dto");
 const service_1 = require("../service");
+const throttler_1 = require("@nestjs/throttler");
 let AuthController = AuthController_1 = class AuthController {
     constructor(authService) {
         this.authService = authService;
@@ -57,6 +58,7 @@ let AuthController = AuthController_1 = class AuthController {
 };
 exports.AuthController = AuthController;
 __decorate([
+    (0, throttler_1.Throttle)({ default: { limit: 15, ttl: 60000 } }),
     (0, common_1.Post)('login'),
     (0, common_1.HttpCode)(200),
     (0, swagger_1.ApiOperation)({ summary: 'Faz login no sistema' }),

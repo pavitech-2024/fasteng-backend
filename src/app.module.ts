@@ -58,8 +58,9 @@
 
 
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 
 //Interceptors
 import { ErrorsInterceptor } from './config/interceptors/ErrorsInterceptor';
@@ -84,6 +85,10 @@ import { AppService } from 'app.service';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+  ThrottlerModule.forRoot([
+    { ttl: 60000, limit: 5 }
+  ]),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
     DatabaseModule,
     AuthModule,
     UsersModule,
@@ -93,9 +98,10 @@ import { AppService } from 'app.service';
     ReportErrorModule,
     ProMedinaModule,
     MongooseModule,
+    
   ],
   controllers: [ReportErrorController, AppController],
-  providers: [{ provide: APP_INTERCEPTOR, useClass: ErrorsInterceptor }, AppService],
+  providers: [{ provide: APP_INTERCEPTOR, useClass: ErrorsInterceptor }, { provide: APP_GUARD, useClass: ThrottlerGuard }, AppService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
