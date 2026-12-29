@@ -73,6 +73,7 @@
 
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { setServers } from 'node:dns';
 import { AppModule } from './app.module';
@@ -96,9 +97,13 @@ async function bootstrap() {
   }
 
   // Criar a app com logs detalhados
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn', 'debug', 'log'], // mais verboso
   });
+
+  // Na Vercel toda requisição chega pelo proxy: sem isso, o limite de chamadas
+  // seria dividido entre todos os usuários, em vez de contar por IP.
+  if (process.env.VERCEL) app.set('trust proxy', 1);
 
   app.enableCors();
 

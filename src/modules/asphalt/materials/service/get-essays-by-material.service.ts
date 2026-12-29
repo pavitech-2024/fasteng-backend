@@ -61,9 +61,7 @@ export class GetEssaysByMaterial_Service {
       this.logger.log(`Possible essay types for material type "${type}":`);
       this.logger.log(possiblesExperimentTypes);
 
-      let essays = [];
-
-      for (const essayName of possiblesExperimentTypes) {
+      const findEssay = async (essayName: string) => {
         this.logger.log(`--- Checking essay: ${essayName} ---`);
         let essay = null;
         let response;
@@ -201,12 +199,16 @@ export class GetEssaysByMaterial_Service {
         }
 
         if (essay) {
-          essays.push(essay);
           this.logger.log(`✓ Added essay: ${essayName}`);
         } else {
           this.logger.log(`✗ No essay found for: ${essayName}`);
         }
-      }
+
+        return essay;
+      };
+
+      // As buscas são independentes; em paralelo, o tempo é o da mais lenta, e não a soma.
+      const essays = (await Promise.all(possiblesExperimentTypes.map(findEssay))).filter(Boolean);
 
       this.logger.log('=========================================');
       this.logger.log(`Total essays found: ${essays.length}`);

@@ -67,7 +67,6 @@ let GetEssaysByMaterial_Service = GetEssaysByMaterial_Service_1 = class GetEssay
     }
     getEssaysByMaterial(material) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a, _b;
             try {
                 this.logger.log('=========================================');
                 this.logger.log('START getEssaysByMaterial');
@@ -78,8 +77,8 @@ let GetEssaysByMaterial_Service = GetEssaysByMaterial_Service_1 = class GetEssay
                 const possiblesExperimentTypes = yield this.findTypeExperiment(type);
                 this.logger.log(`Possible essay types for material type "${type}":`);
                 this.logger.log(possiblesExperimentTypes);
-                let essays = [];
-                for (const essayName of possiblesExperimentTypes) {
+                const findEssay = (essayName) => __awaiter(this, void 0, void 0, function* () {
+                    var _a, _b;
                     this.logger.log(`--- Checking essay: ${essayName} ---`);
                     let essay = null;
                     let response;
@@ -215,13 +214,14 @@ let GetEssaysByMaterial_Service = GetEssaysByMaterial_Service_1 = class GetEssay
                         this.logger.error(error.stack);
                     }
                     if (essay) {
-                        essays.push(essay);
                         this.logger.log(`✓ Added essay: ${essayName}`);
                     }
                     else {
                         this.logger.log(`✗ No essay found for: ${essayName}`);
                     }
-                }
+                    return essay;
+                });
+                const essays = (yield Promise.all(possiblesExperimentTypes.map(findEssay))).filter(Boolean);
                 this.logger.log('=========================================');
                 this.logger.log(`Total essays found: ${essays.length}`);
                 this.logger.log('=========================================');
