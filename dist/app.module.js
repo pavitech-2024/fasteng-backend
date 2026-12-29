@@ -39,7 +39,7 @@ exports.AppModule = AppModule = __decorate([
         imports: [
             config_1.ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
             throttler_1.ThrottlerModule.forRoot([
-                { ttl: 60000, limit: 5 }
+                { ttl: 60000, limit: 100 }
             ]),
             config_1.ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
             database_module_1.DatabaseModule,

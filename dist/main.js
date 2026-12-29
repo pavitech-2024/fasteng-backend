@@ -32,6 +32,8 @@ function bootstrap() {
         const app = yield core_1.NestFactory.create(app_module_1.AppModule, {
             logger: ['error', 'warn', 'debug', 'log'],
         });
+        if (process.env.VERCEL)
+            app.set('trust proxy', 1);
         app.enableCors();
         app.useGlobalPipes(new common_1.ValidationPipe());
         app.useGlobalFilters(new http_exception_filter_1.AllExceptionsFilter());
